@@ -1,4 +1,4 @@
-# Mini PyTorch (Convolutional Neural Network From Scratch)
+# Mini PyTorch
 
 ## Project Overview
 
