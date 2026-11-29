@@ -1,16 +1,27 @@
 # Mini PyTorch
 
-## Project Overview
+A deep learning framework I built from scratch in NumPy, with every layer's forward and backward pass written by hand. I used it to train a fully connected network and a CNN, and benchmarked both against identical PyTorch models.
 
-I built a custom deep learning framework capable of training CNNs from scratch.  The `/cnn` directory contains all the building blocks required to construct and train a CNN from the ground up. The `/models` directory implements the neural networks by training on two seperate datasets and benchmarking performance against equivalent PyTorch models.
+| Dataset | Model | Mini PyTorch | PyTorch |
+|---------|-------|--------------|---------|
+| Spiral (8 classes) | 3-layer MLP | **86.3%** test accuracy | 85.0% |
+| Fashion MNIST (10 classes) | 2-layer CNN | **89.3%** test accuracy | 91.6% |
+
+## What I implemented
+
+- **Layers:** `Linear`, `Conv2d`, `MaxPool2d`, `ReLU`, `Softmax`, `Dropout`, `Flatten`, each with a hand-derived backward pass
+- **Vectorized convolutions and pooling:** `Conv2d` and `MaxPool2d` build sliding-window views with `np.lib.stride_tricks.as_strided` and compute the forward and backward passes with `np.einsum`, replacing the nested Python loops of my first version
+- **Losses:** cross-entropy and mean squared error
+- **Optimizer:** Adam
+- **Training utilities:** a `Sequential` container that chains layers, loss, and optimizer, plus training, validation, and test loops with metric plots
 
 ## Architecture
 
-The `/cnn` directory contains the building blocks, with each component in its own Python file. All layers inherit from a base `Module` class that includes forward and backward methods. The `Sequential` class, which accepts an ordered list of layers, loss function, and optimizer, is the conductor that chains the pieces together.
+The `/cnn` directory contains the building blocks, with each component in its own Python file. All layers inherit from a base `Module` class that includes forward and backward methods. The `Sequential` class, which accepts an ordered list of layers, a loss function, and an optimizer, chains the pieces together.
 
 ```
 cnn/
-├── layers/       
+├── layers/
 │   ├── conv2d.py
 │   ├── maxpool2d.py
 │   ├── linear.py
@@ -18,20 +29,33 @@ cnn/
 │   ├── softmax.py
 │   ├── flatten.py
 │   └── dropout.py
-├── loss/            
+├── loss/
 │   ├── cross_entropy_loss.py
 │   ├── mse.py
 │   └── loss_func.py
-├── optim/  
-│   ├── optimizer.py
+├── optim/
+│   ├── optimzer.py
 │   └── adam.py
-├── utils/           
+├── utils/
 │   └── utils.py
-├── module.py        
-└── sequential.py     
+├── module.py
+└── sequential.py
 ```
 
-## Usage Example
+The `/models` directory contains the experiments: each notebook trains a model with this framework and an identical PyTorch model on the same data.
+
+## Getting started
+
+```bash
+git clone https://github.com/Jake0826/mini-pytorch.git
+cd mini-pytorch
+pip install -e .
+```
+
+Then open `models/spiral.ipynb` or `models/fashion_mnist.ipynb`. The notebooks also use PyTorch, scikit-learn, and Matplotlib for the comparison models and plots.
+
+## Usage example
+
 ```python
 from cnn.layers import Linear, ReLU, Softmax, Conv2d, MaxPool2d, Flatten
 from cnn.loss import CrossEntropyLoss
@@ -44,7 +68,7 @@ model = Sequential(
     layers=[
         Conv2d(in_channels=1, out_channels=16, kernel_size=3),
         ReLU(),
-        MaxPool2d(kernel_size = 2, stride = 2),
+        MaxPool2d(kernel_size=2, stride=2),
         Flatten(),
         Linear(1024, num_classes),
         Softmax()
@@ -55,27 +79,27 @@ model = Sequential(
 
 # Train
 train_losses, train_accuracies, val_losses, val_accuracies = train_val(
-    model, X_train, y_train, X_val, y_val, 
-    epochs=100, 
-    batch_size=32, 
+    model, X_train, y_train, X_val, y_val,
+    epochs=100,
+    batch_size=32,
     verbose_freq=10
 )
 ```
 
-
 ## Results
 
-The `/models` directory contains experiments comparing my implementation against PyTorch models of identical architecture on two separate datasets. All training was performed locally using my Mac M1 CPU.
+Each experiment compares my implementation against a PyTorch model with the same architecture. All training ran locally on my Mac's M1 CPU.
 
-## Spiral Dataset 
+### Spiral dataset
 
 ![Spiral Dataset](images/spiral/data.png)
 
-In `/models/spiral.ipynb`, I trained a fully connected neural network on a 2D coordinate classification task with 8 classes. The dataset was borrowed from Stanford CS231n's course website. The model uses 3 linear layers with ReLU activations, trained with the Adam optimizer (lr=1e-3) and cross-entropy loss.
+In `models/spiral.ipynb`, I trained a fully connected network on a 2D coordinate classification task with 8 classes. The dataset comes from Stanford CS231n's course website. The model uses 3 linear layers with ReLU activations, trained with Adam (lr=1e-3) and cross-entropy loss.
+
 ```python
 ordered_layers = [
     Linear(2, 32),
-    ReLU(),      
+    ReLU(),
     Linear(32, 16),
     ReLU(),
     Linear(16, 8),
@@ -83,28 +107,28 @@ ordered_layers = [
 ]
 ```
 
-| Metric | Homemade Implementation | PyTorch Implementation |
-|--------|----------------------|------------------------|
+| Metric | Mini PyTorch | PyTorch |
+|--------|--------------|---------|
 | Test Loss | 0.368 | 0.386 |
 | Test Accuracy | 86.3% | 85.0% |
 | Training Time | 5.2s | 14.6s |
 
-My homemade implementation was slightly faster than PyTorch's for this specific problem (5.2s vs 14.6s). I suspect this is likely due to a fixed time cost for using PyTorch. Since this dataset and model are so small, the PyTorch optimizations are overshadowed by its initial overhead.
+My implementation matched PyTorch's accuracy and trained about 3× faster on this problem. I suspect that's PyTorch's fixed overhead: with a dataset and model this small, its optimizations don't have room to pay off.
 
-### Homemade Implementation
-![Homemade Model Metrics](images/spiral/homemade_metrics.png)
-![Homemade Decision Boundaries](images/spiral/homemade_decision_boundaries.png)
+#### Mini PyTorch
+![Mini PyTorch Metrics](images/spiral/homemade_metrics.png)
+![Mini PyTorch Decision Boundaries](images/spiral/homemade_decision_boundaries.png)
 
-### PyTorch Implementation
+#### PyTorch
 ![PyTorch Metrics](images/spiral/pytorch_metrics.png)
 ![PyTorch Decision Boundaries](images/spiral/pytorch_decision_boundaries.png)
 
-
-## Fashion MNIST 
+### Fashion MNIST
 
 ![Fashion MNIST Dataset](images/fashion_mnist/data.png)
 
-In `/models/fashion_mnist.ipynb`, I trained a convolutional neural network to classify 10 clothing items from the Fashion MNIST dataset. The model architecture is:
+In `models/fashion_mnist.ipynb`, I trained a convolutional neural network to classify 10 clothing items from the Fashion MNIST dataset:
+
 ```python
 ordered_layers = [
     Conv2d(in_channels=1, out_channels=16, kernel_size=3, stride=1, padding=1),
@@ -121,33 +145,30 @@ ordered_layers = [
     Softmax()
 ]
 ```
-### Homemade Implementation
 
-| Metric | Homemade Implementation | PyTorch Implementation |
-|--------|----------------------|------------------------|
-| Test Loss | 0.310 | 0.223 |
+| Metric | Mini PyTorch | PyTorch |
+|--------|--------------|---------|
+| Test Loss | 0.310 | 0.229 |
 | Test Accuracy | 89.3% | 91.6% |
 | Training Time | 80m | 3m |
 
-In this example, PyTorch's performance is significantly better than mine: 3 minutes vs 80 minutes. This dramatic difference is primarily due to convolutions and max pooling operations, where my NumPy implementations are extraordinarily slow compared to PyTorch's highly optimized implementations.
+PyTorch trained much faster: 3 minutes versus my 80. Linear layers are straightforward, because `np.dot` uses optimized BLAS libraries much like PyTorch does under the hood. Convolutions and pooling are harder. Even vectorized, max pooling reshapes a 4D array into a 6D view of every pooling window before taking each window's max, which means a lot of memory manipulation. PyTorch handles these operations in optimized C++ and avoids that overhead.
 
-Linear layers are straightforward—I can use np.dot for matrix multiplication, which is close to what PyTorch does under the hood and benefits from optimized BLAS libraries. However, convolutions and pooling operations are far more complex. For example, in max pooling, I have to reshape a 4D matrix into a 6D matrix to extract each pooling window, then take the max of each grid. This involves significant memory manipulation. In contrast, PyTorch uses highly optimized C++ code that handle these operations efficiently at a low level, avoiding the overhead of Python and unnecessary memory reshaping.
+#### Mini PyTorch
+![Mini PyTorch Metrics](images/fashion_mnist/homemade_metrics.png)
 
-
-![Homemade Model Metrics](images/fashion_mnist/homemade_metrics.png)
-
-### PyTorch Implementation
+#### PyTorch
 ![PyTorch Metrics](images/fashion_mnist/pytorch_metrics.png)
 
-## Conclusion 
+## Conclusion
 
-I now have a much deeper understanding of CNNs. It's incredibly rewarding to have built a model from scratch that works correctly—even if its performance doesn't match PyTorch's highly optimized implementations, particularly with `Conv2d` and `MaxPool2d` layers, which are harder to optimize in Python.
+Building this gave me a much deeper understanding of how neural networks train. It's rewarding to have a framework I wrote from scratch work correctly, even if it can't match PyTorch's speed on `Conv2d` and `MaxPool2d`, which are hard to optimize in Python.
 
-While CNNs are no longer the cutting edge of deep learning, I think it's essential for me to understand the foundational ideas that led to today's state of the art. 
+CNNs are no longer the state of the art, but I think it's essential to understand the foundational ideas behind today's architectures.
 
-## References 
+## References
 
-- [Neural Networks from Scratch](https://nnfs.io/) 
-- [Stanford CS231n: Convolutional Neural Networks for Visual Recognition](https://cs231n.stanford.edu/) 
-- [Vizuara - Building Neural Networks from Scratch](https://www.youtube.com/playlist?list=PLPTV0NXA_ZSj6tNyn_UadmUeU3Q3oR-hu) 
-- [Andrej Karpathy - Autograd](https://www.youtube.com/watch?v=VMj-3S1tku0) 
+- [Neural Networks from Scratch](https://nnfs.io/)
+- [Stanford CS231n: Convolutional Neural Networks for Visual Recognition](https://cs231n.stanford.edu/)
+- [Vizuara - Building Neural Networks from Scratch](https://www.youtube.com/playlist?list=PLPTV0NXA_ZSj6tNyn_UadmUeU3Q3oR-hu)
+- [Andrej Karpathy - Autograd](https://www.youtube.com/watch?v=VMj-3S1tku0)
